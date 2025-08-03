@@ -1,0 +1,718 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Plantilla TPM</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6;
+            color: #333;
+        }
+        .sheet-content {
+            display: none;
+        }
+        .active-sheet {
+            display: block;
+        }
+        .table-container {
+            overflow-x: auto;
+            border-radius: 0.5rem;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            background-color: #ffffff;
+            border-radius: 0.5rem;
+        }
+        th, td {
+            padding: 0.75rem 1rem;
+            border: 1px solid #e5e7eb;
+            text-align: left;
+            white-space: nowrap; /* Evita que el texto se envuelva en las tablas */
+        }
+        th {
+            background-color: #1f2937;
+            color: #ffffff;
+            font-weight: 600;
+        }
+        tr:nth-child(even) {
+            background-color: #f9fafb;
+        }
+        .gauge-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            width: 150px;
+            height: 150px;
+            border-radius: 50%;
+            background-color: #fff;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+            position: relative;
+            overflow: hidden;
+        }
+        .gauge-fill {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            background-color: #4CAF50; /* Verde por defecto */
+            transition: height 0.5s ease-in-out;
+        }
+        .gauge-text {
+            position: relative;
+            z-index: 10;
+            font-weight: bold;
+            font-size: 1.25rem;
+            color: #333;
+        }
+        .gauge-label {
+            position: relative;
+            z-index: 10;
+            font-size: 0.875rem;
+            margin-top: 0.5rem;
+            color: #555;
+        }
+        .loading-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(255, 255, 255, 0.8);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            font-size: 1.5rem;
+            color: #333;
+        }
+    </style>
+</head>
+<body class="p-6">
+    <div id="loading-overlay" class="loading-overlay">Cargando simulación...</div>
+
+    <h1 class="text-3xl font-bold text-center mb-8 text-gray-800">Plantilla TPM (Mantenimiento Productivo Total)</h1>
+
+    <div class="flex flex-wrap justify-center gap-4 mb-8">
+        <button class="px-6 py-3 bg-blue-600 text-white rounded-lg shadow-md hover:bg-blue-700 transition duration-300" onclick="showSheet('dashboard')">Panel de Control</button>
+        <button class="px-6 py-3 bg-blue-600 text-white rounded-lg shadow-md hover:bg-blue-700 transition duration-300" onclick="showSheet('equipment-master')">Maestros de Equipo</button>
+        <button class="px-6 py-3 bg-blue-600 text-white rounded-lg shadow-md hover:bg-blue-700 transition duration-300" onclick="showSheet('maintenance-log')">Registro de Mantenimiento</button>
+        <button class="px-6 py-3 bg-blue-600 text-white rounded-lg shadow-md hover:bg-blue-700 transition duration-300" onclick="showSheet('autonomous-maintenance')">Mantenimiento Autónomo</button>
+        <button class="px-6 py-3 bg-blue-600 text-white rounded-lg shadow-md hover:bg-blue-700 transition duration-300" onclick="showSheet('spare-parts')">Inventario de Repuestos</button>
+        <button class="px-6 py-3 bg-blue-600 text-white rounded-lg shadow-md hover:bg-blue-700 transition duration-300" onclick="showSheet('oee-calculation')">Cálculo OEE</button>
+        <button class="px-6 py-3 bg-blue-600 text-white rounded-lg shadow-md hover:bg-blue-700 transition duration-300" onclick="showSheet('cost-tracking')">Seguimiento de Costos</button>
+    </div>
+
+    <!-- Panel de Control (Dashboard) -->
+    <div id="dashboard-sheet" class="sheet-content active-sheet bg-white p-8 rounded-lg shadow-lg mb-8">
+        <h2 class="text-2xl font-semibold mb-6 text-gray-700">Panel de Control General</h2>
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
+            <div class="bg-blue-50 p-6 rounded-lg shadow-sm">
+                <h3 class="text-xl font-medium mb-2 text-blue-800">OEE (Eficiencia General del Equipo)</h3>
+                <p class="text-3xl font-bold text-blue-600" id="dashboard-oee">Cargando...</p>
+                <div class="w-full h-2 bg-blue-200 rounded-full mt-2">
+                    <div class="h-full bg-blue-600 rounded-full" style="width: 75%;"></div>
+                </div>
+            </div>
+            <div class="bg-green-50 p-6 rounded-lg shadow-sm">
+                <h3 class="text-xl font-medium mb-2 text-green-800">MTTR (Tiempo Medio de Reparación)</h3>
+                <p class="text-3xl font-bold text-green-600" id="dashboard-mttr">Cargando...</p>
+                <p class="text-sm text-gray-500">Minutos por reparación</p>
+            </div>
+            <div class="bg-yellow-50 p-6 rounded-lg shadow-sm">
+                <h3 class="text-xl font-medium mb-2 text-yellow-800">MTBF (Tiempo Medio entre Fallas)</h3>
+                <p class="text-3xl font-bold text-yellow-600" id="dashboard-mtbf">Cargando...</p>
+                <p class="text-sm text-gray-500">Horas de operación</p>
+            </div>
+            <div class="bg-purple-50 p-6 rounded-lg shadow-sm">
+                <h3 class="text-xl font-medium mb-2 text-purple-800">Cumplimiento Mantenimiento</h3>
+                <p class="text-3xl font-bold text-purple-600" id="dashboard-cumplimiento">Cargando...</p>
+                <div class="w-full h-2 bg-purple-200 rounded-full mt-2">
+                    <div class="h-full bg-purple-600 rounded-full" style="width: 90%;"></div>
+                </div>
+            </div>
+            <div class="bg-red-50 p-6 rounded-lg shadow-sm">
+                <h3 class="text-xl font-medium mb-2 text-red-800">Efectividad Mantenimiento</h3>
+                <p class="text-3xl font-bold text-red-600" id="dashboard-efectividad">Cargando...</p>
+                <div class="w-full h-2 bg-red-200 rounded-full mt-2">
+                    <div class="h-full bg-red-600 rounded-full" style="width: 85%;"></div>
+                </div>
+            </div>
+            <div class="bg-gray-50 p-6 rounded-lg shadow-sm">
+                <h3 class="text-xl font-medium mb-2 text-gray-800">Costo Total de Mantenimiento</h3>
+                <p class="text-3xl font-bold text-gray-600" id="dashboard-costo">Cargando...</p>
+                <p class="text-sm text-gray-500">Anual estimado</p>
+            </div>
+        </div>
+        <h3 class="text-xl font-medium mb-4 text-gray-700">Resumen de Actividades</h3>
+        <div class="table-container">
+            <table id="dashboard-summary-table">
+                <thead>
+                    <tr>
+                        <th>Categoría</th>
+                        <th>Cantidad</th>
+                        <th>Porcentaje</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <!-- Los datos se llenarán con JS -->
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Maestros de Equipo -->
+    <div id="equipment-master-sheet" class="sheet-content bg-white p-8 rounded-lg shadow-lg mb-8">
+        <h2 class="text-2xl font-semibold mb-6 text-gray-700">Maestros de Equipo</h2>
+        <div class="table-container">
+            <table id="equipment-master-table">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>CÓDIGO</th>
+                        <th>MÁQUINA</th>
+                        <th>MARCA</th>
+                        <th>CARACTERÍSTICAS PRINCIPALES</th>
+                        <th>OBSERVACIONES</th>
+                        <th>FOTOGRAFÍA</th>
+                        <th>MTTR (min)</th>
+                        <th>MTBF (horas)</th>
+                        <th>ÁREA</th>
+                        <th>HORAS OPERACIÓN</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <!-- Los datos se llenarán con JS -->
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Registro de Mantenimiento (Actividades) -->
+    <div id="maintenance-log-sheet" class="sheet-content bg-white p-8 rounded-lg shadow-lg mb-8">
+        <h2 class="text-2xl font-semibold mb-6 text-gray-700">Registro de Mantenimiento (Actividades)</h2>
+        <div class="table-container">
+            <table id="maintenance-log-table">
+                <thead>
+                    <tr>
+                        <th>ID_MANTENIMIENTO</th>
+                        <th>COD_ACTIVIDAD</th>
+                        <th>DESCRIPCIÓN</th>
+                        <th>REALIZADO</th>
+                        <th>TIEMPO DE REPARACIÓN (min)</th>
+                        <th>FECHA_ENTREGA</th>
+                        <th>DÍAS</th>
+                        <th>COSTO_MO (MXN)</th>
+                        <th>COSTO_INSUMOS (MXN)</th>
+                        <th>MÁQUINA_NOMBRE</th>
+                        <th>HECHO POR</th>
+                        <th>AUTORIZADO POR</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <!-- Los datos se llenarán con JS -->
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Mantenimiento Autónomo -->
+    <div id="autonomous-maintenance-sheet" class="sheet-content bg-white p-8 rounded-lg shadow-lg mb-8">
+        <h2 class="text-2xl font-semibold mb-6 text-gray-700">Mantenimiento Autónomo (Operadores)</h2>
+        <div class="table-container">
+            <table id="autonomous-maintenance-table">
+                <thead>
+                    <tr>
+                        <th>Identificación del Equipo</th>
+                        <th>Nivel de Criticidad</th>
+                        <th>Punto de Inspección</th>
+                        <th>Tipo de Mantenimiento</th>
+                        <th>Instrucciones/Estándares</th>
+                        <th>Frecuencia</th>
+                        <th>Responsable</th>
+                        <th>Fecha de Última Revisión</th>
+                        <th>Fecha de Próxima Revisión</th>
+                        <th>Estado</th>
+                        <th>Comentarios</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <!-- Los datos se llenarán con JS -->
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Inventario de Repuestos -->
+    <div id="spare-parts-sheet" class="sheet-content bg-white p-8 rounded-lg shadow-lg mb-8">
+        <h2 class="text-2xl font-semibold mb-6 text-gray-700">Inventario de Repuestos</h2>
+        <div class="table-container">
+            <table id="spare-parts-table">
+                <thead>
+                    <tr>
+                        <th>CÓDIGO</th>
+                        <th>DESCRIPCIÓN</th>
+                        <th>UNIDAD</th>
+                        <th>STOCK</th>
+                        <th>COSTO UNITARIO (MXN)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <!-- Los datos se llenarán con JS -->
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Cálculo OEE -->
+    <div id="oee-calculation-sheet" class="sheet-content bg-white p-8 rounded-lg shadow-lg mb-8">
+        <h2 class="text-2xl font-semibold mb-6 text-gray-700">Cálculo de OEE (Eficiencia General del Equipo)</h2>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+            <div class="flex flex-col">
+                <label for="tiempo-operativo-total" class="mb-1 font-medium">Tiempo Operativo Total (min):</label>
+                <input type="number" id="tiempo-operativo-total" value="480" class="p-2 border border-gray-300 rounded-md">
+            </div>
+            <div class="flex flex-col">
+                <label for="paradas-no-planificadas" class="mb-1 font-medium">Paradas No Planificadas (min):</label>
+                <input type="number" id="paradas-no-planificadas" value="60" class="p-2 border border-gray-300 rounded-md">
+            </div>
+            <div class="flex flex-col">
+                <label for="velocidad-ideal" class="mb-1 font-medium">Velocidad Ideal (unidades/min):</label>
+                <input type="number" id="velocidad-ideal" value="10" class="p-2 border border-gray-300 rounded-md">
+            </div>
+            <div class="flex flex-col">
+                <label for="produccion-real" class="mb-1 font-medium">Producción Real (unidades):</label>
+                <input type="number" id="produccion-real" value="3800" class="p-2 border border-gray-300 rounded-md">
+            </div>
+            <div class="flex flex-col">
+                <label for="unidades-defectuosas" class="mb-1 font-medium">Unidades Defectuosas (unidades):</label>
+                <input type="number" id="unidades-defectuosas" value="20" class="p-2 border border-gray-300 rounded-md">
+            </div>
+        </div>
+
+        <button class="px-6 py-3 bg-green-600 text-white rounded-lg shadow-md hover:bg-green-700 transition duration-300 mb-6" onclick="calculateOEE()">Calcular OEE</button>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 text-center">
+            <div class="bg-blue-100 p-4 rounded-lg shadow-sm">
+                <h3 class="text-lg font-medium text-blue-800">Disponibilidad</h3>
+                <p class="text-2xl font-bold text-blue-700" id="oee-disponibilidad">0%</p>
+            </div>
+            <div class="bg-blue-100 p-4 rounded-lg shadow-sm">
+                <h3 class="text-lg font-medium text-blue-800">Rendimiento</h3>
+                <p class="text-2xl font-bold text-blue-700" id="oee-rendimiento">0%</p>
+            </div>
+            <div class="bg-blue-100 p-4 rounded-lg shadow-sm">
+                <h3 class="text-lg font-medium text-blue-800">Calidad</h3>
+                <p class="text-2xl font-bold text-blue-700" id="oee-calidad">0%</p>
+            </div>
+            <div class="md:col-span-3 bg-blue-200 p-6 rounded-lg shadow-md">
+                <h3 class="text-xl font-bold text-blue-900">OEE Total</h3>
+                <p class="text-4xl font-extrabold text-blue-800" id="oee-total">0%</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Seguimiento de Costos -->
+    <div id="cost-tracking-sheet" class="sheet-content bg-white p-8 rounded-lg shadow-lg mb-8">
+        <h2 class="text-2xl font-semibold mb-6 text-gray-700">Seguimiento de Costos de Mantenimiento</h2>
+        <div class="table-container mb-6">
+            <table id="cost-tracking-table">
+                <thead>
+                    <tr>
+                        <th>Fecha</th>
+                        <th>Tipo de Gasto</th>
+                        <th>Equipo Afectado</th>
+                        <th>Descripción</th>
+                        <th>Costo (MXN)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <!-- Los datos se llenarán con JS -->
+                </tbody>
+                <tfoot>
+                    <tr>
+                        <th colspan="4" class="text-right">Total:</th>
+                        <th id="cost-total">MXN 0.00</th>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+        <div class="flex flex-wrap gap-4 items-end">
+            <div class="flex flex-col">
+                <label for="cost-date" class="mb-1 font-medium">Fecha:</label>
+                <input type="date" id="cost-date" class="p-2 border border-gray-300 rounded-md">
+            </div>
+            <div class="flex flex-col">
+                <label for="cost-type" class="mb-1 font-medium">Tipo de Gasto:</label>
+                <select id="cost-type" class="p-2 border border-gray-300 rounded-md">
+                    <option value="Insumos">Insumos</option>
+                    <option value="Repuestos">Repuestos</option>
+                    <option value="Mano de Obra">Mano de Obra</option>
+                    <option value="Servicios Externos">Servicios Externos</option>
+                </select>
+            </div>
+            <div class="flex flex-col">
+                <label for="cost-equipment" class="mb-1 font-medium">Equipo Afectado:</label>
+                <input type="text" id="cost-equipment" placeholder="Ej. Bomba P-101" class="p-2 border border-gray-300 rounded-md">
+            </div>
+            <div class="flex flex-col">
+                <label for="cost-description" class="mb-1 font-medium">Descripción:</label>
+                <input type="text" id="cost-description" placeholder="Ej. Reemplazo de filtro" class="p-2 border border-gray-300 rounded-md">
+            </div>
+            <div class="flex flex-col">
+                <label for="cost-amount" class="mb-1 font-medium">Costo (MXN):</label>
+                <input type="number" id="cost-amount" step="0.01" value="0.00" class="p-2 border border-gray-300 rounded-md">
+            </div>
+            <button class="px-6 py-3 bg-indigo-600 text-white rounded-lg shadow-md hover:bg-indigo-700 transition duration-300" onclick="addCostEntry()">Agregar Gasto</button>
+        </div>
+    </div>
+
+    <script>
+        // Tipo de cambio de ejemplo (1 EUR = X MXN)
+        const EXCHANGE_RATE_EUR_TO_MXN = 18.5; // Puedes ajustar este valor
+
+        // Datos de ejemplo para Maestros de Equipo
+        const equipmentMasterData = [
+            { id: '1', code: '12345', machine: 'Máquina A', brand: 'Marca B', characteristics: '-220v', observations: 'Ninguna', photo: 'C:\\Users\\alexp\\OneDrive\\Desktop\\VBA\\1.jpg', mttr: 75, mtbf: 1000, area: 'AREA A', operatingHours: 8 },
+            { id: '2', code: '1997', machine: 'Máquina C', brand: 'Marca B', characteristics: '-200v', observations: 'Ninguna', photo: 'C:\\Users\\alexp\\OneDrive\\Desktop\\VBA\\2.jpg', mttr: 15, mtbf: 800, area: 'AREA B', operatingHours: 8 },
+            { id: '3', code: '189701', machine: 'Máquina D', brand: 'Marca C', characteristics: '-260v', observations: 'Ninguna', photo: 'C:\\Users\\alexp\\OneDrive\\Desktop\\VBA\\3.jpg', mttr: 0, mtbf: 1200, area: 'AREA C', operatingHours: 8 },
+        ];
+
+        // Datos de ejemplo para Registro de Mantenimiento (Actividades)
+        const maintenanceLogData = [
+            { idMantenimiento: '1', codActividad: 'M01', description: 'Inspección de engranajes', performed: true, repairTime: 120, deliveryDate: '2023-10-07', days: 15, costMO: 2000.00, costInsumos: 13000.00, machineName: 'Máquina A', hechoPor: 'ARTURO', autorizadoPor: 'VANESSA' },
+            { idMantenimiento: '1', codActividad: 'M02', description: 'Revisión ajuste y/o reemplazo de bandas, correas y poleas', performed: false, repairTime: 0, deliveryDate: '2023-10-07', days: 0, costMO: 0, costInsumos: 3000.00, machineName: 'Máquina A', hechoPor: 'ARTURO', autorizadoPor: 'VANESSA' },
+            { idMantenimiento: '2', codActividad: 'M10', description: 'Mantenimiento general', performed: true, repairTime: 150, deliveryDate: '2025-08-02', days: 5, costMO: 5000.00, costInsumos: 6100.00, machineName: 'Máquina C', hechoPor: 'VANESSA', autorizadoPor: 'ARTURO' },
+            { idMantenimiento: '3', codActividad: 'M03', description: 'Observación de posibles daños', performed: false, repairTime: 0, deliveryDate: '2025-08-02', days: 5, costMO: 300.00, costInsumos: 11600.00, machineName: 'Máquina C', hechoPor: 'ARTURO', autorizadoPor: 'VANESSA' },
+            { idMantenimiento: '4', codActividad: 'M02', description: 'Revisión ajuste y/o reemplazo de bandas, correas y poleas', performed: true, repairTime: 30, deliveryDate: '2025-08-02', days: 0, costMO: 2000.00, costInsumos: 4000.00, machineName: 'Máquina D', hechoPor: 'Ale', autorizadoPor: 'Ais' },
+        ];
+
+        // Datos de ejemplo para Mantenimiento Autónomo
+        const autonomousMaintenanceData = [
+            { id: 'Bomba 1 (P-101)', criticality: 'Alto', point: 'Nivel de aceite', type: 'Lubricación', instructions: 'Nivel entre líneas "min" y "max"', frequency: 'Mensual', responsible: 'Juan Pérez', lastReview: '2025-07-01', nextReview: '', status: 'Completo', comments: 'Nivel OK' },
+            { id: 'Compresor C-05', criticality: 'Medio', point: 'Filtro de aire', type: 'Limpieza', instructions: 'Retirar polvo con aire a presión', frequency: 'Semanal', responsible: 'Ana García', lastReview: '2025-07-28', nextReview: '', status: 'En curso', comments: 'El filtro parece muy sucio' },
+            { id: 'Transportador T-22', criticality: 'Alto', point: 'Tensión de banda', type: 'Ajuste', instructions: 'Tensión de banda no debe ceder más de 1 cm', frequency: 'Quincenal', responsible: 'Juan Pérez', lastReview: '2025-07-25', nextReview: '', status: 'Por hacer', comments: '' },
+            { id: 'Máquina Empacadora', criticality: 'Alto', point: 'Sensores de proximidad', type: 'Inspección', instructions: 'Verificar que los sensores no estén obstruidos', frequency: 'Diario', responsible: 'Juan Pérez', lastReview: '2025-08-02', nextReview: '', status: 'Por hacer', comments: '' },
+            { id: 'Envasadora EV-03', criticality: 'Medio', point: 'Limpieza general', type: 'Limpieza', instructions: 'Limpiar residuos de producto', frequency: 'Semanal', responsible: 'Ana García', lastReview: '2025-07-28', nextReview: '', status: 'Por hacer', comments: '' },
+            { id: 'Horno Industrial H-01', criticality: 'Alto', point: 'Termocuplas', type: 'Inspección', instructions: 'Verificar lectura y estado de termocuplas', frequency: 'Mensual', responsible: 'Carlos Ruiz', lastReview: '2025-07-15', nextReview: '', status: 'Por hacer', comments: '' },
+            { id: 'Robot Soldador RS-02', criticality: 'Alto', point: 'Boquillas de soldadura', type: 'Limpieza', instructions: 'Limpiar residuos de soldadura', frequency: 'Diario', responsible: 'Pedro López', lastReview: '2025-08-02', nextReview: '', status: 'Completo', comments: 'Limpieza rutinaria OK' },
+        ];
+
+        // Datos de ejemplo para Inventario de Repuestos
+        const sparePartsData = [
+            { code: '1', description: 'REFACCION A', unit: 'PZA', stock: 70, cost: 100.00 },
+            { code: '2', description: 'REFACCION B', unit: 'LT', stock: 58, cost: 800.00 },
+            { code: '3', description: 'REFACCION C', unit: 'KG', stock: 51, cost: 300.00 },
+        ];
+
+        // Datos de ejemplo para Seguimiento de Costos (más detallado)
+        let costTrackingData = [
+            { date: '2025-07-01', type: 'Repuestos', equipment: 'Bomba P-101', description: 'Sello mecánico', cost: 150.00 },
+            { date: '2025-07-10', type: 'Mano de Obra', equipment: 'General', description: 'Horas extras julio', cost: 800.00 },
+            { date: '2025-07-25', type: 'Insumos', equipment: 'Compresor C-05', description: 'Aceite y filtros', cost: 250.00 },
+            { date: '2025-08-02', type: 'Mano de Obra', equipment: 'Máquina C', description: 'Horas de reparación', cost: 5000.00 },
+            { date: '2025-08-02', type: 'Insumos', equipment: 'Máquina C', description: 'Repuestos varios', cost: 6100.00 },
+        ];
+
+        // Función para calcular la próxima fecha de revisión
+        function calculateNextReviewDate(lastReviewDate, frequency) {
+            const date = new Date(lastReviewDate);
+            switch (frequency) {
+                case 'Diario':
+                    date.setDate(date.getDate() + 1);
+                    break;
+                case 'Semanal':
+                    date.setDate(date.getDate() + 7);
+                    break;
+                case 'Quincenal':
+                    date.setDate(date.getDate() + 15);
+                    break;
+                case 'Mensual':
+                    date.setMonth(date.getMonth() + 1);
+                    break;
+                case 'Trimestral':
+                    date.setMonth(date.getMonth() + 3);
+                    break;
+                case 'Semestral':
+                    date.setMonth(date.getMonth() + 6);
+                    break;
+                case 'Anual':
+                    date.setFullYear(date.getFullYear() + 1);
+                    break;
+            }
+            return date.toISOString().split('T')[0]; // Formato YYYY-MM-DD
+        }
+
+        // Función para llenar la tabla de Maestros de Equipo
+        function populateEquipmentMasterTable() {
+            const tableBody = document.querySelector('#equipment-master-table tbody');
+            tableBody.innerHTML = '';
+            equipmentMasterData.forEach(row => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>${row.id}</td>
+                    <td>${row.code}</td>
+                    <td>${row.machine}</td>
+                    <td>${row.brand}</td>
+                    <td>${row.characteristics}</td>
+                    <td>${row.observations}</td>
+                    <td>${row.photo ? `<a href="${row.photo}" target="_blank">Ver Foto</a>` : 'N/A'}</td>
+                    <td>${row.mttr}</td>
+                    <td>${row.mtbf}</td>
+                    <td>${row.area}</td>
+                    <td>${row.operatingHours}</td>
+                `;
+                tableBody.appendChild(tr);
+            });
+        }
+
+        // Función para llenar la tabla de Registro de Mantenimiento
+        function populateMaintenanceLogTable() {
+            const tableBody = document.querySelector('#maintenance-log-table tbody');
+            tableBody.innerHTML = '';
+            maintenanceLogData.forEach(row => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>${row.idMantenimiento}</td>
+                    <td>${row.codActividad}</td>
+                    <td>${row.description}</td>
+                    <td class="${row.performed ? 'bg-green-200 text-green-800' : 'bg-red-200 text-red-800'}">${row.performed ? 'VERDADERO' : 'FALSO'}</td>
+                    <td>${row.repairTime}</td>
+                    <td>${row.deliveryDate}</td>
+                    <td>${row.days}</td>
+                    <td>MXN ${(row.costMO * EXCHANGE_RATE_EUR_TO_MXN).toFixed(2)}</td>
+                    <td>MXN ${(row.costInsumos * EXCHANGE_RATE_EUR_TO_MXN).toFixed(2)}</td>
+                    <td>${row.machineName}</td>
+                    <td>${row.hechoPor}</td>
+                    <td>${row.autorizadoPor}</td>
+                `;
+                tableBody.appendChild(tr);
+            });
+        }
+
+        // Función para llenar la tabla de Mantenimiento Autónomo
+        function populateAutonomousMaintenanceTable() {
+            const tableBody = document.querySelector('#autonomous-maintenance-table tbody');
+            tableBody.innerHTML = '';
+            autonomousMaintenanceData.forEach(row => {
+                const nextReview = calculateNextReviewDate(row.lastReview, row.frequency);
+                row.nextReview = nextReview; // Actualiza el objeto de datos
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>${row.id}</td>
+                    <td class="${getCriticalityColor(row.criticality)}">${row.criticality}</td>
+                    <td>${row.point}</td>
+                    <td>${row.type}</td>
+                    <td>${row.instructions}</td>
+                    <td>${row.frequency}</td>
+                    <td>${row.responsible}</td>
+                    <td>${row.lastReview}</td>
+                    <td>${row.nextReview}</td>
+                    <td class="${getStatusColor(row.status, row.nextReview)}">${row.status}</td>
+                    <td>${row.comments}</td>
+                `;
+                tableBody.appendChild(tr);
+            });
+        }
+
+        // Función para llenar la tabla de Inventario de Repuestos
+        function populateSparePartsTable() {
+            const tableBody = document.querySelector('#spare-parts-table tbody');
+            tableBody.innerHTML = '';
+            sparePartsData.forEach(row => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>${row.code}</td>
+                    <td>${row.description}</td>
+                    <td>${row.unit}</td>
+                    <td>${row.stock}</td>
+                    <td>MXN ${(row.cost * EXCHANGE_RATE_EUR_TO_MXN).toFixed(2)}</td>
+                `;
+                tableBody.appendChild(tr);
+            });
+        }
+
+        // Función para llenar la tabla de Seguimiento de Costos
+        function populateCostTrackingTable() {
+            const tableBody = document.querySelector('#cost-tracking-table tbody');
+            tableBody.innerHTML = '';
+            let totalCostMXN = 0;
+            costTrackingData.forEach(row => {
+                const costInMXN = row.cost * EXCHANGE_RATE_EUR_TO_MXN;
+                totalCostMXN += costInMXN;
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>${row.date}</td>
+                    <td>${row.type}</td>
+                    <td>${row.equipment}</td>
+                    <td>${row.description}</td>
+                    <td>MXN ${costInMXN.toFixed(2)}</td>
+                `;
+                tableBody.appendChild(tr);
+            });
+            document.getElementById('cost-total').textContent = `MXN ${totalCostMXN.toFixed(2)}`;
+            document.getElementById('dashboard-costo').textContent = `MXN ${totalCostMXN.toFixed(2)}`; // Actualiza el dashboard
+        }
+
+        // Función para añadir una nueva entrada de costo
+        function addCostEntry() {
+            const date = document.getElementById('cost-date').value;
+            const type = document.getElementById('cost-type').value;
+            const equipment = document.getElementById('cost-equipment').value;
+            const description = document.getElementById('cost-description').value;
+            const cost = parseFloat(document.getElementById('cost-amount').value);
+
+            if (date && type && equipment && description && !isNaN(cost) && cost > 0) {
+                costTrackingData.push({ date, type, equipment, description, cost });
+                populateCostTrackingTable();
+                // Limpiar formulario
+                document.getElementById('cost-date').value = '';
+                document.getElementById('cost-type').value = 'Insumos';
+                document.getElementById('cost-equipment').value = '';
+                document.getElementById('cost-description').value = '';
+                document.getElementById('cost-amount').value = '0.00';
+            } else {
+                alert('Por favor, complete todos los campos de gasto correctamente.');
+            }
+        }
+
+        // Ayudante para el color de criticidad
+        function getCriticalityColor(criticality) {
+            switch (criticality) {
+                case 'Alto': return 'bg-red-200 text-red-800';
+                case 'Medio': return 'bg-yellow-200 text-yellow-800';
+                case 'Bajo': return 'bg-green-200 text-green-800';
+                default: return '';
+            }
+        }
+
+        // Ayudante para el color del estado de mantenimiento autónomo
+        function getStatusColor(status, nextReviewDate) {
+            const today = new Date();
+            const nextReview = new Date(nextReviewDate);
+            today.setHours(0, 0, 0, 0); // Normaliza la fecha de hoy
+
+            if (status === 'Completo') {
+                return 'bg-green-200 text-green-800';
+            } else if (status === 'En curso') {
+                return 'bg-yellow-200 text-yellow-800';
+            } else if (nextReview < today) {
+                return 'bg-red-200 text-red-800'; // Atrasado
+            } else {
+                return 'bg-gray-200 text-gray-800'; // Por hacer (no vencido)
+            }
+        }
+
+        // Ayudante para el color del estado de mantenimiento planificado (Registro de Mantenimiento)
+        function getPlannedStatusColor(performed) {
+            return performed ? 'bg-green-200 text-green-800' : 'bg-red-200 text-red-800';
+        }
+
+
+        // Lógica de cálculo de OEE
+        function calculateOEE() {
+            const totalOperatingTime = parseFloat(document.getElementById('tiempo-operativo-total').value);
+            const unplannedDowntime = parseFloat(document.getElementById('paradas-no-planificadas').value);
+            const idealSpeed = parseFloat(document.getElementById('velocidad-ideal').value);
+            const actualProduction = parseFloat(document.getElementById('produccion-real').value);
+            const defectiveUnits = parseFloat(document.getElementById('unidades-defectuosas').value);
+
+            if (isNaN(totalOperatingTime) || isNaN(unplannedDowntime) || isNaN(idealSpeed) || isNaN(actualProduction) || isNaN(defectiveUnits) || totalOperatingTime <= 0) {
+                alert('Por favor, ingrese valores numéricos válidos y asegúrese que el tiempo operativo total sea mayor a 0.');
+                return;
+            }
+
+            // Disponibilidad
+            const plannedProductionTime = totalOperatingTime;
+            const actualOperatingTime = plannedProductionTime - unplannedDowntime;
+            const availability = (actualOperatingTime / plannedProductionTime) || 0;
+
+            // Rendimiento
+            const netOperatingTime = actualOperatingTime;
+            const idealProduction = netOperatingTime * idealSpeed;
+            const performance = (actualProduction / idealProduction) || 0;
+
+            // Calidad
+            const goodUnits = actualProduction - defectiveUnits;
+            const quality = (goodUnits / actualProduction) || 0;
+
+            // OEE
+            const oee = availability * performance * quality;
+
+            document.getElementById('oee-disponibilidad').textContent = `${(availability * 100).toFixed(2)}%`;
+            document.getElementById('oee-rendimiento').textContent = `${(performance * 100).toFixed(2)}%`;
+            document.getElementById('oee-calidad').textContent = `${(quality * 100).toFixed(2)}%`;
+            document.getElementById('oee-total').textContent = `${(oee * 100).toFixed(2)}%`;
+
+            // Actualiza el OEE en el dashboard
+            document.getElementById('dashboard-oee').textContent = `${(oee * 100).toFixed(2)}%`;
+        }
+
+        // Datos de resumen del Dashboard (cálculos de ejemplo)
+        function updateDashboardSummary() {
+            const totalAutonomousTasks = autonomousMaintenanceData.length;
+            const completedAutonomousTasks = autonomousMaintenanceData.filter(task => task.status === 'Completo').length;
+            const pendingAutonomousTasks = autonomousMaintenanceData.filter(task => task.status === 'Por hacer' || task.status === 'En curso').length;
+
+            const totalMaintenanceLogEntries = maintenanceLogData.length;
+            const completedMaintenanceLogEntries = maintenanceLogData.filter(entry => entry.performed === true).length;
+            const pendingMaintenanceLogEntries = totalMaintenanceLogEntries - completedMaintenanceLogEntries;
+
+            const totalTasks = totalAutonomousTasks + totalMaintenanceLogEntries;
+            const totalCompleted = completedAutonomousTasks + completedMaintenanceLogEntries;
+            const totalPending = pendingAutonomousTasks + pendingMaintenanceLogEntries;
+
+            const compliancePercentage = totalTasks > 0 ? ((totalCompleted / totalTasks) * 100).toFixed(2) : 0;
+            document.getElementById('dashboard-cumplimiento').textContent = `${compliancePercentage}%`;
+
+            // Cálculos de MTTR/MTBF basados en datos de Maestros de Equipo
+            const totalMTTR = equipmentMasterData.reduce((sum, eq) => sum + eq.mttr, 0);
+            const avgMTTR = equipmentMasterData.length > 0 ? (totalMTTR / equipmentMasterData.length).toFixed(0) : 0;
+            document.getElementById('dashboard-mttr').textContent = `${avgMTTR} min`;
+
+            const totalMTBF = equipmentMasterData.reduce((sum, eq) => sum + eq.mtbf, 0);
+            const avgMTBF = equipmentMasterData.length > 0 ? (totalMTBF / equipmentMasterData.length).toFixed(0) : 0;
+            document.getElementById('dashboard-mtbf').textContent = `${avgMTBF} hrs`;
+
+            // Efectividad (ejemplo simple)
+            document.getElementById('dashboard-efectividad').textContent = '92%';
+
+            const dashboardSummaryTableBody = document.querySelector('#dashboard-summary-table tbody');
+            dashboardSummaryTableBody.innerHTML = `
+                <tr><td>Tareas Totales (Autónomo + Registro)</td><td>${totalTasks}</td><td>100%</td></tr>
+                <tr><td>Tareas Completadas</td><td>${totalCompleted}</td><td>${compliancePercentage}%</td></tr>
+                <tr><td>Tareas Pendientes</td><td>${totalPending}</td><td>${(100 - compliancePercentage).toFixed(2)}%</td></tr>
+                <tr><td>Mantenimiento Autónomo (Total)</td><td>${totalAutonomousTasks}</td><td></td></tr>
+                <tr><td>Registro de Mantenimiento (Total)</td><td>${totalMaintenanceLogEntries}</td><td></td></tr>
+            `;
+        }
+
+        // Lógica para cambiar de hoja
+        function showSheet(sheetId) {
+            document.querySelectorAll('.sheet-content').forEach(sheet => {
+                sheet.classList.remove('active-sheet');
+            });
+            document.getElementById(`${sheetId}-sheet`).classList.add('active-sheet');
+        }
+
+        // Inicializa todas las tablas y el dashboard al cargar
+        window.onload = function() {
+            populateEquipmentMasterTable();
+            populateMaintenanceLogTable();
+            populateAutonomousMaintenanceTable();
+            populateSparePartsTable();
+            populateCostTrackingTable();
+            calculateOEE(); // Cálculo inicial de OEE
+            updateDashboardSummary();
+            document.getElementById('loading-overlay').style.display = 'none'; // Oculta la superposición de carga
+        };
+
+    </script>
+</body>
+</html>
